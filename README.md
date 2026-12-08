@@ -8,6 +8,12 @@ A language model knows grammar and general culture, but it does not know what Ba
 
 > The ordinance is in Catalan, so the example questions, the model's prompts and its answers are in Catalan too. The embedding model is multilingual: you can also ask in Spanish or English.
 
+### How to read this guide
+
+Each step below starts with a short **Why** box: what the technology is and why we use it. The [glossary](#glossary) at the end sums up every term in one line.
+
+Every grey block is meant to be copied and pasted into the terminal. Text after `#` is a comment: you don't need to copy it. Where you see `<board-name>`, type your board's name, without the `<` `>` symbols.
+
 
 ## 1. What we will build
 
@@ -33,9 +39,6 @@ And, to finish, add a **model cascade** with the camera and ask the questions th
 | Disk | About **3 GB free** on the board |
 | Time | **30–40 minutes** of installation (mostly waiting), plus the practice |
 
-### How to read this guide
-
-Every grey block is meant to be copied and pasted into the terminal. Text after `#` is a comment: you don't need to copy it. Where you see `<board-name>`, type your board's name, without the `<` `>` symbols.
 
 ## 3. The pieces, and why each one is there
 
@@ -68,9 +71,6 @@ Debian (the UNO Q's Linux)
 | JSON schema (grammar) | Makes the model's output valid JSON every time, for other programs | Step 20 |
 | Tools (agentic RAG) | Let the model decide when to search | Step 23 |
 
-Each step below starts with a short **Why** box: what the technology is and why we use it. The [glossary](#glossary) at the end sums up every term in one line.
-
----
 
 ## 4. Step-by-step installation
 
@@ -80,7 +80,7 @@ Every step has the same format: **why** (when there is a new technology), **what
 
 ### Step 0. Connect to the board
 
-**What we do:** open a terminal session inside the board's Linux, over SSH.
+Open a terminal session inside the board's Linux, over SSH.
 
 In your computer's terminal:
 
@@ -90,25 +90,18 @@ ssh arduino@<board-name>.local
 
 The name and password are the ones you chose when setting the board up with App Lab. The first time, it asks whether you trust the board: type `yes`.
 
-**What you should see:** the prompt changes to something like `arduino@<board-name>:~$`. From now on, **every command runs on the board**, not on your computer.
+You should see the prompt changes to something like `arduino@<board-name>:~$`. From now on, **every command runs on the board**, not on your computer.
 
 ### Step 1. Check that the board is ready
 
-**What we do:** look at the architecture, the memory, the disk and the *swap* (emergency memory on disk).
+Look at the architecture, the memory, the disk and the *swap* (emergency memory on disk).
 
 ```bash
-uname -m          # architecture
-free -h           # memory
-df -h ~           # free space in your folder
-swapon --show     # swap
+uname -m          # architecture - `aarch64`
+free -h           # memory - about **3.6 Gi** in total on the `Mem:` line. If you see about 1.8, it's the 2 GB board: the two models won't fit.
+df -h ~           # free space in your folder - **3 G or more** in the `Avail` column.
+swapon --show     # swap - one line with about 1.8 G.
 ```
-
-**What you should see:**
-
-- `uname -m` → `aarch64`
-- `free -h` → about **3.6 Gi** in total on the `Mem:` line. If you see about 1.8, it's the 2 GB board: the two models won't fit.
-- `df -h ~` → **3 G or more** in the `Avail` column.
-- `swapon --show` → one line with about 1.8 G.
 
 If `swapon --show` prints nothing (older images), create 2 GB of swap; it keeps the build in step 3 from dying for lack of memory:
 
@@ -122,7 +115,7 @@ echo '/home/swapfile none swap sw 0 0' | sudo tee -a /etc/fstab
 
 ### Step 2. Install the tools and download this repository
 
-**What we do:** install the system packages and copy this repository to the board's `~/rag` folder.
+Install the system packages and copy this repository to the board's `~/rag` folder.
 
 ```bash
 sudo apt update
@@ -140,13 +133,13 @@ git clone <URL of this repository> ~/rag
 
 **No `pip install` needed.** The board already ships Python 3 with `requests`, and `sqlite3` is part of Python.
 
-**What you should see:** `apt` finishes with no line starting with `E:`, and `ls ~/rag/scripts` lists the scripts (`ask_mobilitat.py`, `build_index.py`...).
+You should see `apt` finishes with no line starting with `E:`, and `ls ~/rag/scripts` lists the scripts (`ask_mobilitat.py`, `build_index.py`...).
 
 ### Step 3. Build the engine, `llama.cpp`
 
-> **Why `llama.cpp`?** A model is just a very large file of numbers; something has to load it and do the arithmetic. Cloud services use GPUs for that. The UNO Q has no GPU we can use for this, only four ARM Cortex-A53 CPU cores. **`llama.cpp`** is an open-source engine, written in C++, designed to run language models efficiently on ordinary CPUs, from laptops to boards like this one. It is the engine behind many local AI tools. We build it from source on the board, rather than downloading a generic version, so the compiler can use the processor's vector instructions (NEON), which make the arithmetic several times faster.
+> **Why `llama.cpp`?** A model is just a very large file of numbers; something has to load it and do the arithmetic. Cloud services use GPUs for that. The UNO Q has no GPU we can use for this, only four ARM Cortex-A53 CPU cores. `llama.cpp` is an open-source engine, written in C++, designed to run language models efficiently on ordinary CPUs, from laptops to boards like this one. It is the engine behind many local AI tools. We build it from source on the board, rather than downloading a generic version, so the compiler can use the processor's vector instructions (NEON), which make the arithmetic several times faster.
 
-**What we do:** download the `llama.cpp` source code and build it on the board itself, so it uses the special instructions of its processor.
+Download the `llama.cpp` source code and build it on the board itself, so it uses the special instructions of its processor.
 
 ```bash
 git clone --depth 1 https://github.com/ggml-org/llama.cpp ~/llama.cpp
@@ -169,9 +162,9 @@ When it finishes, check it:
 
 ### Step 4. Download and test the language model (SLM)
 
-> **Why a small language model?** A **language model** is a program that, given some text, predicts the text that comes next, one piece at a time. Ask it a question and it "answers" by repeatedly predicting the most likely next piece. Models do not read letters or words but **tokens**, pieces of text of a few characters ("patinet elèctric" is 4 or 5 tokens); speed is measured in tokens per second.
+> **Why a small language model?** A language model is a program that, given some text, predicts the text that comes next, one piece at a time. Ask it a question and it "answers" by repeatedly predicting the most likely next piece. Models do not read letters or words but tokens, pieces of text of a few characters ("patinet elèctric" is 4 or 5 tokens); speed is measured in tokens per second.
 >
-> What a model knows is stored in its **parameters**, the numbers it learned during training. The models behind cloud chatbots have hundreds of billions and need data-centre GPUs. A **small language model (SLM)** has far fewer. Ours, **Qwen3.5-0.8B**, has 0.8 billion: few enough to run on the board, enough to write fluent text in many languages. Running it locally means no internet, no fee per question, and no question leaving the device.
+> What a model knows is stored in its parameters, the numbers it learned during training. The models behind cloud chatbots have hundreds of billions and need data-centre GPUs. A **small language model (SLM)** has far fewer. Ours, **Qwen3.5-0.8B**, has 0.8 billion: few enough to run on the board, enough to write fluent text in many languages. Running it locally means no internet, no fee per question, and no question leaving the device.
 >
 > Its limits are the reason for this whole practice: it only knows what it saw during training (Barcelona's ordinance is tiny, specialised and recent), and it never says "I don't know" on its own. It produces the most *likely* text, and a likely-sounding rule is not the real rule. This is called a **hallucination**.
 >
@@ -212,7 +205,7 @@ curl -s http://127.0.0.1:8081/v1/chat/completions \
   | python3 -c "import sys, json; print(json.load(sys.stdin)['choices'][0]['message']['content'])"
 ```
 
-**What you should see:** after a few seconds, an answer in text. Read it: it sounds convincing, but it **cites no rule** and may be made up: a hallucination. This is the problem RAG will solve.
+After a few seconds, an answer in text. Read it: it sounds convincing, but it **cites no rule** and may be made up: a hallucination. This is the problem RAG will solve.
 
 Stop the server: in the first terminal, press `Ctrl+C`.
 
@@ -232,7 +225,7 @@ Stop the server: in the first terminal, press `Ctrl+C`.
 >
 > **Why EmbeddingGemma-300M?** The ordinance is in Catalan, and the model in the original lesson (`bge-small-en`) only understands English. EmbeddingGemma is **multilingual**: a question in Catalan, Spanish or English can find a passage in Catalan. In Rovai's measurements it was the best multilingual retriever (15 of 17 questions with the right passage in first position). The price: it is about four times slower than `bge-small`.
 
-**What we do:** download EmbeddingGemma-300M (about 330 MB) and check that it turns sentences into vectors.
+Download EmbeddingGemma-300M (about 330 MB) and check that it turns sentences into vectors.
 
 ```bash
 cd ~/rag/scripts
@@ -263,7 +256,7 @@ curl -s http://127.0.0.1:8082/v1/embeddings \
   | python3 -c "import sys, json; d = json.load(sys.stdin); print(len(d['data'][0]['embedding']), d['data'][0]['embedding'][:3])"
 ```
 
-**What you should see:** `768` and three numbers, for example `768 [0.02, -0.11, 0.08]`. The sentence ("Scooters cannot ride on the sidewalk") has become 768 numbers.
+You should see `768` and three numbers, for example `768 [0.02, -0.11, 0.08]`. The sentence ("Scooters cannot ride on the sidewalk") has become 768 numbers.
 
 Stop the server with `Ctrl+C`.
 
@@ -271,7 +264,7 @@ Stop the server with `Ctrl+C`.
 
 > **Why two servers?** One `llama-server` process holds one model, and RAG needs two at the same time: the embedding model to search and the SLM to answer. So we run two processes, on two ports. Together they use about 1.5 GB of the board's 4 GB, which leaves room for the operating system and our scripts.
 
-**What we do:** RAG needs both models at the same time: one to search and one to answer. `start_rag_servers.sh` starts them in the background, with the same settings as steps 4 and 5, and writes their logs to `~/rag/logs`.
+RAG needs both models at the same time: one to search and one to answer. `start_rag_servers.sh` starts them in the background, with the same settings as steps 4 and 5, and writes their logs to `~/rag/logs`.
 
 ```bash
 cd ~/rag/scripts
@@ -279,7 +272,7 @@ cd ~/rag/scripts
 free -m
 ```
 
-**What you should see:** `port 8081 ready` and `port 8082 ready` within a few seconds. In `free -m`, the `available` column should stay **above 1,500**.
+You should see `port 8081 ready` and `port 8082 ready` within a few seconds. In `free -m`, the `available` column should stay **above 1,500**.
 
 | Port | Model | Role | Approximate memory |
 |---|---|---|---|
@@ -288,7 +281,6 @@ free -m
 
 To stop them when you're done: `./stop_rag_servers.sh`.
 
-> If the Day 2 app (the App Lab VLM) is running, stop it first: there isn't enough memory for everything at once.
 
 ### Step 7. What "installing the RAG" means
 
@@ -303,7 +295,7 @@ Nothing to run in this step: just understand it. RAG is not a program you instal
 
 ### Step 8. Download the ordinance
 
-**What we do:** download the ordinance PDF and turn it into text.
+Download the ordinance PDF and turn it into text. You can find the ordinance on the `/assets` folder as well.
 
 ```bash
 cd ~/rag/scripts
@@ -315,9 +307,9 @@ It downloads to `~/rag/docs`:
 1. **The 2025 amendment to the Ordinance on pedestrian and vehicle traffic** (the Ajuntament's transparency portal). It includes the new rules on personal mobility vehicles (VMP, such as e-scooters): speed, age, helmet, sidewalks, parking and fines.
 2. **Optional:** the 2021 consolidated version. It is the complete text, but older than the 2025 changes.
 
-**What you should see:** one line per PDF, such as `ocvv_2025.pdf -> ocvv_2025.txt (NNNN words)`.
+You should see one line per PDF, such as `ocvv_2025.pdf -> ocvv_2025.txt (NNNN words)`.
 
-If a download fails, open the link inside `get_docs.sh` in your computer's browser, save the PDF and copy it to the board. From your computer (not from the board):
+If a download fails, open the PDF from the assets folder and copy it to the board. From your computer (not from the board):
 
 ```bash
 scp ocvv_2025.pdf arduino@<board-name>.local:~/rag/docs/
@@ -327,7 +319,7 @@ and then, on the board: `cd ~/rag/docs && pdftotext ocvv_2025.pdf ocvv_2025.txt`
 
 ### Step 9. Check everything
 
-**What we do:** one script checks every piece.
+One script checks every piece.
 
 ```bash
 cd ~/rag/scripts
@@ -335,7 +327,7 @@ cd ~/rag/scripts
 ./check_setup.sh
 ```
 
-**What you should see:** every line saying `OK`:
+You should see every line saying `OK`:
 
 ```
 OK    llama-server: ...
@@ -353,15 +345,14 @@ OK    one sentence -> a vector of 768 numbers
 All good. Next: python3 embed_demo.py
 ```
 
-**The installation is finished.** From here on we always work in `~/rag/scripts`, with both servers running.
+**The installation is now finished.** From here on we always work in `~/rag/scripts`, with both servers running.
 
----
 
-## 5. Part 1: a minimal RAG
+## 5. A minimal RAG
 
 ### Step 10. Ask without RAG
 
-**What we do:** see how the model answers when it doesn't have the book. (The questions: "Can I ride an e-scooter on the sidewalk?", "What is the minimum age to ride a scooter?", "Where can I park an e-scooter?")
+Now see how the model answers when it doesn't have the ordinance. (The questions: "Can I ride an e-scooter on the sidewalk?", "What is the minimum age to ride a scooter?", "Where can I park an e-scooter?")
 
 ```bash
 cd ~/rag/scripts
@@ -382,7 +373,7 @@ python3 embed_demo.py
 
 The script turns four sentences into vectors and compares their similarity (from 0, unrelated, to 1, same meaning). Three sentences are about e-scooters and the fourth is about the Arduino.
 
-**What you should see:** **high** scores between sentences 1-2 and 1-3, and **low** scores between any sentence and sentence 4. If all the scores are almost the same, the embedding model is not working (section 10).
+You should see **high** scores between sentences 1-2 and 1-3, and **low** scores between any sentence and sentence 4. If all the scores are almost the same, the embedding model is not working (section 10).
 
 ### Step 12. A complete RAG in 100 lines
 
@@ -408,7 +399,7 @@ The script turns four sentences into vectors and compares their similarity (from
 >
 > For a city council, citing the source is what makes the answer usable: a person can check it.
 
-**What we do:** the same questions as step 10, now with the book open. `rag_mini.py` holds 14 short sentences about mobility; it embeds them, finds the 2 most similar to the question and puts them in the prompt.
+The same questions as step 10, now with the book open. `rag_mini.py` holds 14 short sentences about mobility; it embeds them, finds the 2 most similar to the question and puts them in the prompt.
 
 ```bash
 python3 rag_mini.py "Puc anar amb patinet elèctric per la vorera?"
@@ -420,19 +411,18 @@ Compare the answer with the one from step 10. Look at the timing line at the end
 retrieval 0.1 s | prompt ~180 tokens in ~16 s | answer ~25 tokens in ~5 s
 ```
 
-**Rovai's key lesson:** searching takes a tenth of a second; what takes time is the model **reading** the prompt, at about 11 tokens per second on the UNO Q. Every chunk added to the prompt is seconds of waiting. You will measure it in step 19.
+Searching takes a tenth of a second. What takes time is the model reading the prompt, at about 11 tokens per second on the UNO Q. Every chunk added to the prompt is seconds of waiting. You will measure it in step 19.
 
 Open `rag_mini.py` (with `nano rag_mini.py`; exit with `Ctrl+X`) and read it: it has exactly the four steps of any RAG system, however big.
 
----
 
-## 6. Part 2: the real ordinance
+## 6. The real ordinance
 
 ### Step 13. Look at the cleaned text
 
 > **Why clean the text?** The search compares the question with every passage of the document. If the passages are full of noise (page headers, verification codes, page numbers), the search finds the noise instead of the articles, and the noise ends up in the prompt, wasting the model's slow reading time. A legal PDF also has a **structure** (articles, provisions, annexes) that we want to keep, because the answer must cite the article. In practice, cleaning and chunking affect the quality of the answers more than the choice of model.
 
-**What we do:** before indexing, check what the script finds inside the PDF.
+Before indexing, check what the script finds inside the PDF.
 
 ```bash
 python3 build_index.py ~/rag/docs/ocvv_2025.txt --show
@@ -445,7 +435,7 @@ Municipal PDFs have typical problems, and the script tries to fix them:
 - **"(...)"** in amendments: it means "the rest of the article does not change". That text is **not** in the document.
 - **Amendment structure:** "Nou.- Es modifica l'article 14 bis, que queda redactat..." ("Nine.- Article 14 bis is amended to read...") followed by the new article. The script keeps the article and drops the introductory sentence.
 
-**What you should see:** a list of articles (`Art. 14 bis · ...`) with the number of words in each. Check whether any article is glued to another, or any header has survived.
+You should see a list of articles (`Art. 14 bis · ...`) with the number of words in each. Check whether any article is glued to another, or any header has survived.
 
 ### Step 14. Build the index
 
@@ -453,7 +443,7 @@ Municipal PDFs have typical problems, and the script tries to fix them:
 >
 > **Why SQLite?** The chunks and their vectors must be stored somewhere. Big systems use a specialised **vector database** for millions of vectors. We have a few hundred, so **SQLite**, a complete database in one file that comes with Python, is enough: no server, no installation, and a plain Python loop over the vectors is fast. The same file also holds a keyword index for step 16. And one file is easy to copy to a thousand devices (section 11). This stored set of chunks and vectors is the **index**.
 
-**What we do:** cut each article into chunks of 120 words (with 15 words of overlap), embed each chunk and store everything in SQLite.
+Cut each article into chunks of 120 words (with 15 words of overlap), embed each chunk and store everything in SQLite.
 
 ```bash
 python3 build_index.py ~/rag/docs/ocvv_2025.txt
@@ -461,7 +451,7 @@ python3 build_index.py ~/rag/docs/ocvv_2025.txt
 
 Each chunk starts with its article (`[ocvv_2025] Art. 14 bis · Title`), so a chunk that says "these vehicles" keeps its context and the answer can cite the article.
 
-**What you should see:** the number of chunks and the **indexing time**. Write it down: you will need it in section 11.
+You should see the number of chunks and the **indexing time**. Write it down: you will need it in section 11.
 
 ### Step 15. Ask the ordinance
 
@@ -471,9 +461,7 @@ python3 ask_mobilitat.py --mode hybrid "Quina sanció hi ha per anar amb patinet
 python3 ask_mobilitat.py                    # interactive mode: type questions, exit with Ctrl+C
 ```
 
-(The second question means "What is the fine for riding a scooter among pedestrians?")
-
-**What you should see:** an answer with `[1]` `[2]`, the list of **sources** (article and score) and a timing line.
+You should see an answer with `[1]` `[2]`, the list of **sources** (article and score) and a timing line.
 
 Ask **five questions of your own**, and for each one open the cited article. A RAG system can fail in two different places: **the search brings the wrong passage**, or **the search is right and the model reads it wrong**. The sources tell you which one happened. Write down every mistake, and where it came from.
 
@@ -486,9 +474,8 @@ Ask **five questions of your own**, and for each one open the cited article. A R
 
 Ask the same question in both modes and compare the sources.
 
----
 
-## 7. Part 3: measure
+## 7. Measure
 
 ### Step 17. How good is the search?
 
@@ -515,7 +502,7 @@ Out-of-scope questions ("capital of France", "Wi-Fi of the UNO Q") get lower sim
 python3 ask_mobilitat.py --threshold 0.45 "Quina és la capital de França?"
 ```
 
-**What you should see:** `L'ordenança no ho regula.` ("The ordinance does not regulate this.") in half a second. 0.45 is only an example: **choose your own value** from what you got in step 17.
+You should see `L'ordenança no ho regula.` ("The ordinance does not regulate this.") in half a second. 0.45 is only an example: **choose your own value** from what you got in step 17.
 
 ### Step 19. Where the time goes
 
@@ -527,19 +514,18 @@ python3 rag_bench.py --k 1 2 3 --cold
 
 It measures the time to the first word of the answer with 1, 2 and 3 chunks in the prompt (`--cold` clears the server's cache, to measure a new question).
 
-**What you should see:** the time grows almost in proportion to the prompt's *tokens*. That's why the scripts use 120-word chunks and only 2 chunks by default.
+You should see the time grows almost in proportion to the prompt's *tokens*. That's why the scripts use 120-word chunks and only 2 chunks by default.
 
----
 
-## 8. Part 4: the cascade with Day 2
+## 8. Model cascade 
 
 ### Step 20. From the VLM's JSON to a report
 
-> **Why a cascade?** It is the pattern from Days 2 and 3: a cheap model is always on, and a more expensive one wakes up only when needed. FOMO detects a scooter in milliseconds; the VLM describes the scene in seconds; and only if the scooter is blocking something does the RAG look up the rule and the SLM write a report. Each step runs only when the previous one asks for it, which saves energy and memory.
+> **Why a cascade?** a cheap and fast model is always on, and a more expensive one wakes up only when needed. FOMO detects a scooter in milliseconds; the VLM describes the scene in seconds; and only if the scooter is blocking something does the RAG look up the rule and the SLM write a report. Each step runs only when the previous one asks for it, which saves energy and memory.
 >
 > **Why a JSON schema?** Here the result is read by another program (an MQTT subscriber, a dashboard), not by a person, so it must be valid JSON every time. Small models asked for JSON often add text, forget a key or close a bracket too early. We send `llama-server` a **JSON schema**; it turns the schema into a **grammar**, and at every step the model can only choose tokens that keep the JSON valid. The *content* can still be wrong, but the *format* never is.
 
-On Day 2, the FOMO detector saw an e-scooter and the VLM answered in JSON:
+The Edge Impulse Studio FOMO detector saw an e-scooter and the VLM answered in JSON:
 
 ```json
 {"label": "scooter", "blocking": true, "reason": "it blocks the ramp"}
@@ -551,7 +537,7 @@ Now that JSON becomes a question to the ordinance and a report:
 python3 cascade_from_vlm.py '{"label":"scooter","blocking":true,"reason":"it blocks the ramp"}'
 ```
 
-**What you should see** (the content will vary; the keys are Catalan for summary, rule and action):
+You should see (the content will vary; the keys are Catalan for summary, rule and action):
 
 ```json
 {
@@ -566,24 +552,10 @@ python3 cascade_from_vlm.py '{"label":"scooter","blocking":true,"reason":"it blo
 
 The JSON **always** comes out with the same keys, thanks to the grammar. If `blocking` is `false`, the script does nothing: the cheapest answer is no answer.
 
-### Step 21. Connected to the classroom broker
-
-> **Why MQTT?** It is the publish/subscribe protocol from Day 3: a device publishes a small message on a **topic**, and any number of subscribers receive it through a **broker**, without knowing each other. The camera board publishes what it sees; this board subscribes, looks up the rule and publishes an incident on another topic of the city's namespace.
-
-If the Day 2 app publishes the VLM's JSON over MQTT, replace `BROKER` with the address of the classroom broker:
-
-```bash
-mosquitto_sub -h BROKER -t 'bcn/+/+/+/vlm' | \
-  python3 cascade_from_vlm.py --stdin --mqtt-host BROKER --topic bcn/eixample/square1/cam01/incident
-```
-
-> The Day 2 VLM and the two RAG servers don't fit on one board at the same time. Use two boards: one that sees and one that looks things up.
-
-### Step 22. Adapt it to your mission
+### Step 21. Adapt it to your mission
 
 Open `cascade_from_vlm.py` and add labels to the `QUERIES` dictionary: one detector label and the question to ask the ordinance (for example `bike`, `moped`, `car`). Check that the ordinance covers the question; if it doesn't, the system should say "not covered".
 
----
 
 ## 9. Extra: agentic RAG
 
@@ -600,7 +572,6 @@ python3 agentic_rag.py "Quina és la capital de França?"
 
 Here the tools are `search_ordinance` (search the ordinance) and `calculate` (do arithmetic, which small models get wrong in their heads). For the first question it should search and then multiply; for the second, answer without searching. With a 0.8B model the behaviour is irregular: that is part of the lesson.
 
----
 
 ## 10. If something goes wrong
 
@@ -624,7 +595,6 @@ Here the tools are `search_ordinance` (search the ordinance) and `calculate` (do
 | Out of memory | `free -m`; stop the Day 2 VLM before starting the servers |
 | You want to see what a server is doing | `tail -f ~/rag/logs/slm.log` or `~/rag/logs/embed.log` (exit with `Ctrl+C`) |
 
----
 
 ## 11. Food for thought
 
@@ -632,7 +602,6 @@ Here the tools are `search_ordinance` (search the ordinance) and `calculate` (do
 - **Responsibility (Day 3):** if the report cites the wrong article and someone gets an unfair fine, who is responsible? Think about the AI Act and the CRA.
 - **The document ages (Day 3):** if the ordinance changes, it has to be indexed again. With the time you wrote down in step 14, how would you do it on 1,000 devices? Index on every board, or index once and send the `mobilitat.db` file over the air?
 
----
 
 ## 12. For the teacher
 
@@ -667,7 +636,6 @@ Also check before class:
 | 2:05 | Extra: agentic RAG | 23 |
 | 2:15 | Demos (one right answer, one wrong answer and one number) and section 11 | |
 
----
 
 ## 13. Files in this repository
 
