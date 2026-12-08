@@ -1,38 +1,13 @@
-# RAG on the edge: a Barcelona mobility expert inside the Arduino UNO Q
+# A Barcelona mobility expert inside the Arduino UNO Q, LLM and RAG
 
-Day 4 practice of the Smart Cities master's degree (part 2, *IoT device technologies*).
-
-A small language model knows grammar and general culture, but it does not know what Barcelona's Ordinance on pedestrian and vehicle traffic says. In this practice we give it a library: before answering, the system looks up the relevant articles of the ordinance and puts them in the prompt. The model answers **citing the article**, with no internet connection, and no question ever leaves the board.
+A language model knows grammar and general culture, but it does not know what Barcelona's Ordinance on pedestrian and vehicle traffic says. In this practice we give it a library: before answering, the system looks up the relevant articles of the ordinance and puts them in the prompt. The model answers **citing the article**, with no Internet connection, and no question ever leaves the board.
 
 **This guide starts from zero.** You don't need to have used a language model or Linux before: you only need to open a terminal and copy commands. Everything is in this file, in order. Follow it from top to bottom.
 
-> **Adapted** from the lessons [*Generative AI at the Edge*](https://github.com/Mjrovai/ARDUINO-UNO-Q/tree/main/2-Gen_AI) and [*RAG at the Edge*](https://github.com/Mjrovai/ARDUINO-UNO-Q/tree/main/RAG_Edge) by **Marcelo Rovai** (UNIFEI, GPL-3.0 licence). The original lesson uses the WHO dengue guidelines; here we use Barcelona's mobility rules. The scripts keep the structure and the licence of the original (see `LICENSE`). The performance figures quoted are Rovai's, measured on the 4 GB UNO Q.
+> **Credits** from the lessons [*Generative AI at the Edge*](https://github.com/Mjrovai/ARDUINO-UNO-Q/tree/main/2-Gen_AI) and [*RAG at the Edge*](https://github.com/Mjrovai/ARDUINO-UNO-Q/tree/main/RAG_Edge) by **Marcelo Rovai** (UNIFEI, GPL-3.0 licence). The original lesson uses the WHO dengue guidelines; here we use Barcelona's mobility rules. The scripts keep the structure and the licence of the original (see `LICENSE`). The performance figures quoted are Rovai's, measured on the 4 GB UNO Q.
 
-> **This is not legal advice.** The ordinance is used as a realistic corpus to learn information retrieval. The answers tell you which article to read; they do not replace the official text.
+> The ordinance is in Catalan, so the example questions, the model's prompts and its answers are in Catalan too. The embedding model is multilingual: you can also ask in Spanish or English.
 
-> **About the language.** The ordinance is in Catalan, so the example questions, the model's prompts and its answers are in Catalan too. The embedding model is multilingual: you can also ask in Spanish or English.
-
----
-
-## Contents
-
-1. [What we will build](#1-what-we-will-build)
-2. [What you need](#2-what-you-need)
-3. [The pieces, and why each one is there](#3-the-pieces-and-why-each-one-is-there)
-4. [Step-by-step installation](#4-step-by-step-installation) (steps 0 to 9)
-5. [Part 1: a minimal RAG](#5-part-1-a-minimal-rag) (steps 10 to 12)
-6. [Part 2: the real ordinance](#6-part-2-the-real-ordinance) (steps 13 to 16)
-7. [Part 3: measure](#7-part-3-measure) (steps 17 to 19)
-8. [Part 4: the cascade with Day 2](#8-part-4-the-cascade-with-day-2) (steps 20 to 22)
-9. [Extra: agentic RAG](#9-extra-agentic-rag) (step 23)
-10. [If something goes wrong](#10-if-something-goes-wrong)
-11. [Food for thought](#11-food-for-thought)
-12. [For the teacher](#12-for-the-teacher)
-13. [Files in this repository](#13-files-in-this-repository)
-14. [Status and credits](#14-status-and-credits)
-15. [Glossary](#glossary)
-
----
 
 ## 1. What we will build
 
@@ -43,22 +18,24 @@ ordinance PDF -> text -> articles -> chunks ->            question -> embedding 
                               embedding of each                                          |
                               chunk -> SQLite  <------------- search -------------------+
                                                                                          v
-                                                          SLM + chunks -> answer with [1] [2]
+                                                          LLM + chunks -> answer with [1] [2]
 ```
 
-And, to finish, the **cascade with Day 2**: the camera and the VLM detect an e-scooter blocking a ramp, the RAG finds the article on scooter parking, the model writes an incident report as JSON, and the report is published over MQTT to the city's namespace.
+And, to finish, add a **model cascade** with the camera and ask the questions that you want to the LLM to detect an e-scooter blocking a street, the RAG finds the article on scooter parking, the model writes an incident report as JSON, and the report is published over MQTT to the city's namespace.
 
 ## 2. What you need
 
 | What | Details |
 |---|---|
-| Board | **Arduino UNO Q, 4 GB**, already set up once with Arduino App Lab (it has a name, a password and Wi-Fi) |
+| Board | **Arduino UNO Q, 4 GB** (it has a name, a password and Wi-Fi) |
 | Computer | Any, on the same network as the board, with a terminal (Terminal on macOS, PowerShell on Windows) |
 | Network | Internet on the board for the installation (about 1.2 GB of downloads). Not needed afterwards |
 | Disk | About **3 GB free** on the board |
 | Time | **30–40 minutes** of installation (mostly waiting), plus the practice |
 
-> **How to read the commands in this guide.** Every grey block is meant to be copied and pasted into the terminal. Text after `#` is a comment: you don't need to copy it. Where you see `<board-name>`, type your board's name, without the `<` `>` symbols.
+### How to read this guide
+
+Every grey block is meant to be copied and pasted into the terminal. Text after `#` is a comment: you don't need to copy it. Where you see `<board-name>`, type your board's name, without the `<` `>` symbols.
 
 ## 3. The pieces, and why each one is there
 
