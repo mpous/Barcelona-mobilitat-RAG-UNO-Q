@@ -2,6 +2,8 @@
 
 A language model knows grammar and general culture, but it does not know what Barcelona's Ordinance on pedestrian and vehicle traffic says. In this practice we give it a library: before answering, the system looks up the relevant articles of the ordinance and puts them in the prompt. The model answers **citing the article**, with no Internet connection, and no question ever leaves the board.
 
+<img width="1024" alt="A Barcelona mobility expert inside the Arduino UNO Q, LLM and RAG" src="https://github.com/user-attachments/assets/b3f1d597-73d6-4490-9e20-37523c06f0ad" />
+
 **This guide starts from zero.** You don't need to have used a language model or Linux before: you only need to open a terminal and copy commands. Everything is in this file, in order. Follow it from top to bottom.
 
 > **Credits** from the lessons [*Generative AI at the Edge*](https://github.com/Mjrovai/ARDUINO-UNO-Q/tree/main/2-Gen_AI) and [*RAG at the Edge*](https://github.com/Mjrovai/ARDUINO-UNO-Q/tree/main/RAG_Edge) by **Marcelo Rovai** (UNIFEI, GPL-3.0 licence). The original lesson uses the WHO dengue guidelines; here we use Barcelona's mobility rules. The scripts keep the structure and the licence of the original (see `LICENSE`). The performance figures quoted are Rovai's, measured on the 4 GB UNO Q.
