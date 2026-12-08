@@ -36,4 +36,4 @@ for i in range(len(sentences)):
     for j in range(i + 1, len(sentences)):
         print(f"  {cosine(vectors[i], vectors[j]):.2f}  [{i + 1}] vs [{j + 1}]")
 print("\nExpected: 1-2 and 1-3 high (same topic), anything with 4 low.")
-print("If every score is almost the same, the embedding model is broken (README, 8).")
+print("If every score is almost the same, the embedding model is broken (README, section 10).")

@@ -9,11 +9,11 @@
 # the ordinance is in Catalan and bge-small-en only understands English.
 LLAMA=${LLAMA:-~/llama.cpp/build/bin/llama-server}
 SLM=${SLM:-~/models/Qwen_Qwen3.5-0.8B-Q8_0.gguf}
-EMB=${EMB:-~/models/embed/embeddinggemma-300m-q8_0.gguf}
+EMB=${EMB:-~/models/embed/embeddinggemma-300M-Q8_0.gguf}
 mkdir -p ~/rag/logs
 
 for f in "$LLAMA" "$SLM" "$EMB"; do
-  [ -e "$f" ] || { echo "Missing: $f (see README, section 2)"; exit 1; }
+  [ -e "$f" ] || { echo "Missing: $f (README, step 9 and section 10)"; exit 1; }
 done
 
 nohup "$LLAMA" --model "$SLM" --port 8081 --host 0.0.0.0 \
